@@ -8,11 +8,11 @@ const { dismissBackdrops } = require("../utils/waitUtils");
  * Navigates to the login URL and waits for the page to settle
  */
 async function navigateToLogin(page, loginUrl) {
-    console.log("[Login] Navigating to login page");
+    console.log("[Login] Navigating to login page");``
     await page.goto(loginUrl, { waitUntil: "networkidle" });
     console.log(`[Login] Page Title: ${await page.title()}`);
     await ensureNoOverlay(page);
-    await dismissBackdrops(page);
+    await dismissBackdrops(page); 
 
     // Close initial popup if present
     const cerrarButton = page.getByRole("button", { name: "Cerrar" });
@@ -35,17 +35,14 @@ async function fillCredentialsAndSubmit(page, email, password) {
     console.log("[Login] Login button clicked");
 
     await ensureNoOverlay(page);
-}
+} 
 
 /**
  * Waits for all OTP input fields to be filled, then clicks Verificar
  */
 async function verifyOtp(page) {
     // Wait for first OTP input to appear
-    await page
-        .locator("//input[@id='mat-input-7']")
-        .first()
-        .waitFor({ timeout: 35000 });
+    await page.locator("//input[@id='mat-input-7']").first().waitFor({ timeout: 35000 });
     console.log("[Login] OTP input boxes visible – waiting for all fields to be filled...");
 
     // Wait until every OTP input has a value (manual or auto)

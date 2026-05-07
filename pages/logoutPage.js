@@ -1,58 +1,102 @@
 // pages/logoutPage.js
-// Logout flow
 
 const { ensureNoOverlay } = require("../utils/overlayUtils");
 
-/**
- * Logs out the current user and waits to confirm we're back at the login page
- */
-async function logout(page, userName) {
+async function closeResumenIfOpen(page, userName) {
+
     try {
-        console.log(`[${userName}] Starting logout process...`);
 
-        if (page.isClosed()) return;
+        const resumenModal = page.locator("text=Resumen");
 
-        await page.waitForTimeout(2000);
-        await ensureNoOverlay(page);
+        const isVisible = await resumenModal.isVisible({ timeout: 3000 }).catch(() => false);
 
-        await page
-            .getByLabel("Perfil de usuario")
-            .click({ timeout: 10000, force: true });
-        await page.waitForTimeout(1000);
+        if (isVisible) {
 
-        await page
-            .getByRole("button", { name: "Cerrar Sesión" })
-            .click({ timeout: 5000 });
-        console.log(`[${userName}] Logout button clicked`);
+            console.log(`[${userName}] Resumen modal detected, closing it`);
 
-        await page.waitForTimeout(1000);
-        await page
-            .getByRole("button", { name: "Cerrar" })
-            .click({ timeout: 5000 });
-        console.log(`[${userName}] Confirmation dialog closed`);
+            const cancelButton = page.getByRole("button", { name: /cancelar/i });
 
-        await page.waitForTimeout(2000);
-        await page
-            .waitForURL("**/auth/login", { timeout: 10000 })
-            .catch(() => {});
-        await page
-            .waitForLoadState("networkidle", { timeout: 10000 })
-            .catch(() => {});
+            await cancelButton.click({ timeout: 5000 });
 
-        const emailVisible = await page
-            .locator('[formcontrolname="email"]')
-            .isVisible({ timeout: 5000 })
-            .catch(() => false);
+            await resumenModal.waitFor({ state: "hidden", timeout: 8000 });
 
-        if (emailVisible) {
-            console.log(`[${userName}] LOGGED OUT SUCCESSFULLY – back at login page`);
-        } else {
-            console.log(`[${userName}] Logout completed but login page verification uncertain`);
+            console.log(`[${userName}] Resumen modal closed`);
         }
 
-        await page.waitForTimeout(1000);
-    } catch (e) {
-        console.log(`[${userName}] Logout process failed or incomplete: ${e.message}`);
+    } catch (error) {
+
+        console.log(`[${userName}] Could not close Resumen modal: ${error.message}`);
+    }
+}
+
+/**
+ * Logout flow
+ */
+async function logout(page, userName) {
+
+    try {
+
+        console.log(`[${userName}] Starting logout process`);
+
+        if (!page || page.isClosed()) return;
+
+        // STEP 1: Close Resumen modal if open
+        await closeResumenIfOpen(page, userName);
+
+        await ensureNoOverlay(page);
+
+        // STEP 2: Click profile icon
+        const profileButton = page.getByLabel("Perfil de usuario");
+
+        await profileButton.waitFor({ state: "visible", timeout: 10000 });
+
+        await profileButton.click({ force: true });
+
+        console.log(`[${userName}] Profile clicked`);
+
+        // STEP 3: Click logout
+        const logoutButton = page.locator("text=Cerrar Sesión").first();
+
+        await logoutButton.waitFor({ state: "visible", timeout: 8000 });
+
+        await logoutButton.click({ force: true });
+
+        console.log(`[${userName}] Logout clicked`);
+
+        // STEP 4: Handle confirmation dialog
+        const closeButton = page.getByRole("button", { name: /cerrar/i });
+
+        const dialogVisible = await closeButton.isVisible().catch(() => false);
+
+        if (dialogVisible) {
+
+            await closeButton.click();
+
+            console.log(`[${userName}] Confirmation dialog closed`);
+        }
+
+        // STEP 5: Wait for login page
+        await page.waitForURL("**/auth/login", { timeout: 15000 }).catch(() => {});
+
+        await page.waitForLoadState("networkidle");
+
+        // STEP 6: Verify logout
+        const emailField = page.locator('[formcontrolname="email"]');
+
+        const emailVisible = await emailField.isVisible({ timeout: 5000 }).catch(() => false);
+
+        if (emailVisible) {
+
+            console.log(`[${userName}] Logout successful`);
+
+        } else {
+
+            console.log(`[${userName}]  Logout not fully verified`);
+        }
+
+    } catch (error) {
+
+        console.log(`[${userName}] Logout failed: ${error.message}`);
     }
 }
 

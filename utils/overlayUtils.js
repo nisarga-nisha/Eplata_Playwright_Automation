@@ -6,9 +6,13 @@
  */
 async function removeOverlay(page) {
     try {
+        if (!page || page.isClosed()) return;
+
         await page.evaluate(() => {
             document
-                .querySelectorAll(".alert-overlay, app-alert, .loading-overlay")
+                .querySelectorAll(
+                    ".alert-overlay, app-alert, .loading-overlay, .cdk-overlay-backdrop, .modal-backdrop"
+                )
                 .forEach((el) => el.remove());
         });
         console.log("[Overlay] Removed overlays via DOM manipulation");
@@ -22,6 +26,8 @@ async function removeOverlay(page) {
  */
 async function waitForOverlayToDisappear(page, timeout = 15000) {
     try {
+        if (!page || page.isClosed()) return false;
+
         await page
             .waitForSelector(".loading-overlay", { state: "visible", timeout: 2000 })
             .catch(() => {});
@@ -39,6 +45,7 @@ async function waitForOverlayToDisappear(page, timeout = 15000) {
  * Combined: waits naturally then force-removes any remaining overlay
  */
 async function ensureNoOverlay(page) {
+    if (!page || page.isClosed()) return;
     await waitForOverlayToDisappear(page, 10000);
     await removeOverlay(page);
     await page.waitForTimeout(500);

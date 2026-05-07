@@ -41,7 +41,7 @@ async function initializeGmailAPI() {
 }
 
 /* =========================================================
-   FETCH OTP FROM GMAIL
+FETCH OTP FROM GMAIL
    ========================================================= */
 async function getOtpFromGmail({
     maxRetries = 10,
