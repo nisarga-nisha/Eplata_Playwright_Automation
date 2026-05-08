@@ -1,44 +1,33 @@
 // authorize.js  (run once to generate token.json)
-/**
- * Run this script once – or whenever you need to re-authorise – to generate
- * token.json for the Gmail helper.
- *
- * Steps:
- *   1. Load credentials.json (client_id / client_secret)
- *   2. Open the printed URL in a browser and grant access.
- *   3. Paste the returned authorization code back into the terminal.
- *   4. token.json is written automatically.
- *
- * ⚠️  Keep credentials.json & token.json out of source control!
- */
-
 const { google } = require("googleapis");
 const fs = require("fs");
 const path = require("path");
 const readline = require("readline");
+const dotenv = require("dotenv");
+
+dotenv.config({ path: path.join(__dirname, ".env") });
+
+const { CLIENT_ID, CLIENT_SECRET, REDIRECT_URI } = process.env;
 
 const SCOPES = [
     "https://www.googleapis.com/auth/gmail.readonly",
     "https://www.googleapis.com/auth/gmail.modify",
 ];
 
-const CREDENTIALS_PATH = path.join(__dirname, "credentials.json");
 const TOKEN_PATH = path.join(__dirname, "token.json");
 
 async function authorize() {
-    if (!fs.existsSync(CREDENTIALS_PATH)) {
-        console.error("credentials.json not found. Create one from the Google Cloud console.");
-        return;
+    if (!CLIENT_ID || !CLIENT_SECRET || !REDIRECT_URI) {
+        console.error("Missing CLIENT_ID, CLIENT_SECRET, or REDIRECT_URI in .env");
+        process.exit(1);
     }
 
-    const credentials = JSON.parse(fs.readFileSync(CREDENTIALS_PATH, "utf8"));
-    const { client_id, client_secret, redirect_uris } =
-        credentials.installed || credentials.web;
+    console.log("CLIENT_ID loaded:", CLIENT_ID);
 
     const oAuth2Client = new google.auth.OAuth2(
-        client_id,
-        client_secret,
-        redirect_uris[0]
+        CLIENT_ID,
+        CLIENT_SECRET,
+        REDIRECT_URI
     );
 
     // Re-use existing token if still valid
@@ -50,7 +39,7 @@ async function authorize() {
             console.log("Existing token is still valid – no need to re-authorise.");
             return;
         } catch (e) {
-            console.warn("Existing token is invalid or expired – re-authorising...");
+            console.warn(" Existing token is invalid or expired – re-authorising...");
         }
     }
 
@@ -76,7 +65,7 @@ async function authorize() {
         fs.writeFileSync(TOKEN_PATH, JSON.stringify(tokens, null, 2));
         console.log(`Token saved to ${TOKEN_PATH}`);
     } catch (err) {
-        console.error("Failed to retrieve token:", err.message);
+        console.error(" Failed to retrieve token:", err.message);
     }
 }
 

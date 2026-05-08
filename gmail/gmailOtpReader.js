@@ -1,13 +1,11 @@
 // gmail/gmailOtpReader.js
-// Gmail API wrapper for reading OTP emails
-
 const { google } = require("googleapis");
 const fs = require("fs");
 const path = require("path");
+const dotenv = require("dotenv");
 
-// process.cwd() always points to the root of your project
-// i.e. D:\EplataPlaywright\my-playwright-automation\
-const CREDENTIALS_PATH = path.join(process.cwd(), "credentials.json");
+dotenv.config({ path: path.join(process.cwd(), ".env") });
+
 const TOKEN_PATH = path.join(process.cwd(), "token.json");
 
 let gmailClient;
@@ -16,32 +14,31 @@ let gmailClient;
 INITIALIZE GMAIL API
    ========================================================= */
 async function initializeGmailAPI() {
-    if (!fs.existsSync(CREDENTIALS_PATH)) {
-        throw new Error(`credentials.json not found at ${CREDENTIALS_PATH}`);
-    }
-    if (!fs.existsSync(TOKEN_PATH)) {
-        throw new Error(`token.json not found at ${TOKEN_PATH}`);
+    const { CLIENT_ID, CLIENT_SECRET, REDIRECT_URI } = process.env;
+
+    if (!CLIENT_ID || !CLIENT_SECRET || !REDIRECT_URI) {
+        throw new Error(" Missing CLIENT_ID, CLIENT_SECRET, or REDIRECT_URI in .env");
     }
 
-    const credentials = JSON.parse(fs.readFileSync(CREDENTIALS_PATH, "utf8"));
-    const { client_id, client_secret, redirect_uris } =
-        credentials.installed || credentials.web;
+    if (!fs.existsSync(TOKEN_PATH)) {
+        throw new Error( `token.json not found at ${TOKEN_PATH}. Run 'node authorize.js' first.` );
+    }
 
     const oAuth2Client = new google.auth.OAuth2(
-        client_id,
-        client_secret,
-        redirect_uris[0]
+        CLIENT_ID,
+        CLIENT_SECRET,
+        REDIRECT_URI
     );
 
     const token = JSON.parse(fs.readFileSync(TOKEN_PATH, "utf8"));
     oAuth2Client.setCredentials(token);
 
     gmailClient = google.gmail({ version: "v1", auth: oAuth2Client });
-    console.log("Gmail API initialized successfully");
+    console.log(" Gmail API initialized successfully");
 }
 
 /* =========================================================
-FETCH OTP FROM GMAIL
+   FETCH OTP FROM GMAIL
    ========================================================= */
 async function getOtpFromGmail({
     maxRetries = 10,
@@ -49,9 +46,7 @@ async function getOtpFromGmail({
     maxAgeMinutes = 5,
 } = {}) {
     if (!gmailClient) {
-        throw new Error(
-            "Gmail API not initialized. Call initializeGmailAPI() first."
-        );
+        throw new Error("Gmail API not initialized. Call initializeGmailAPI() first.");
     }
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -85,7 +80,7 @@ async function getOtpFromGmail({
             const otpMatch = subject.match(/\b\d{6}\b/);
             if (otpMatch) {
                 const otp = otpMatch[0];
-                console.log(`[Gmail] OTP FOUND: ${otp}`);
+                console.log(`[Gmail]  OTP FOUND: ${otp}`);
 
                 // Mark as read so it's not picked up again
                 await gmailClient.users.messages.modify({
